@@ -147,9 +147,19 @@ def room_events(texts, first, last):
                 yield room, s, e, code.group(1) if code else ""
 
 
+def clean(name):
+    """Read a secret and remove spaces, new lines and quotes around it (common copy mistakes).
+    Never prints the value."""
+    raw = os.environ.get(name, "")
+    value = raw.strip().strip("'\"").strip()
+    if value != raw:
+        print(f"note: removed spaces / new lines / quotes around {name}")
+    return value
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else "data.json"
-    user, password = os.environ.get("CAL_USER", ""), os.environ.get("CAL_PASS", "")
+    user, password = clean("CAL_USER"), clean("CAL_PASS")
     if not user or not password:
         print("CAL_USER / CAL_PASS not set: no calendar warnings.")
         return
@@ -167,7 +177,8 @@ def main():
             calendars += calendar_urls(account, auth)
         except urllib.error.HTTPError as e:
             if e.code == 401:
-                sys.exit("Calendar login refused (401): check CAL_USER / CAL_PASS.")
+                sys.exit("Calendar login refused (401). CAL_USER must be the guest user name of the "
+                         "master calendar (not 'admin') and CAL_PASS its password, without quotes.")
             print(f"  FAILED {account}: {e}")
         except Exception as e:
             print(f"  FAILED {account}: {e}")
