@@ -46,6 +46,12 @@ jobs:
           pip install --quiet icalendar recurring-ical-events tzdata
           python ufr_calendar.py data.json
 
+      # TME planning of the computer rooms, from the file copied by hand in ppti/ (no network).
+      - name: Add the PPTI TME planning (computer rooms)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python ppti_tme.py data.json
+
       - name: Save data.json in the repository
         if: github.event_name != 'push'
         run: |

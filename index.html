@@ -202,21 +202,35 @@
 
   // rooms: list of room codes; busyDay: {room: [[start, end]]} for the day;
   // warnDay: {room: [[start, end, code]]} classes found only in the UFR info calendar.
-  function freeRooms(t, rooms, busyDay, warnDay) {
+  function freeRooms(t, rooms, busyDay, warnDay, close = CLOSE) {
     const list = [];
     for (const room of rooms || []) {
       const busy = (busyDay || {})[room] || [];
       if (busy.some(([s, e]) => s <= t && t < e)) continue;          // busy now
       const next = busy.filter(([s]) => s > t).map(([s]) => s);
-      const until = next.length ? Math.min(...next) : CLOSE;
+      const until = Math.min(next.length ? Math.min(...next) : close, close);
       const free = until - t;
       if (free < state.dur) continue;
       // never hide a room because of a warning: show it, with the warning
       const warn = ((warnDay || {})[room] || []).filter(([s, e]) => s < until && e > t);
       const safeUntil = warn.length ? Math.max(t, Math.min(...warn.map(([s]) => s))) : until;
-      list.push({ room, ...describe(room), until, free, evening: !next.length || until >= CLOSE, busy, warn, safeUntil });
+      list.push({ room, ...describe(room), until, free, evening: until >= close, busy, warn, safeUntil });
     }
     return list;
+  }
+
+  // UFR info computer rooms: PPTI TME planning + UFR info master calendar (busy if either says so)
+  function ufrData(d, date) {
+    const planning = new Set(d.rooms);
+    const rooms = [...new Set([...(d.cal ? d.cal.rooms : []), ...(d.tme ? d.tme.rooms : [])])]
+      .filter(r => !planning.has(r));
+    const busy = {};
+    for (const src of [d.cal && d.cal.busy[date], d.tme && d.tme.busy[date]])
+      for (const [room, ivs] of Object.entries(src || {}))
+        (busy[room] = busy[room] || []).push(...ivs.map(([s, e]) => [s, e]));
+    const tmeOn = !!(d.tme && date >= d.tme.first && date <= d.tme.last);
+    const hours = d.tme ? d.tme.hours[weekday(date)] : [OPEN, CLOSE];
+    return { rooms, busy, tmeOn, hours };
   }
 
   function filtered(list) {
@@ -296,20 +310,31 @@
         + (nWarn ? ` · ${nWarn} ⚠` : "");
       body = listHtml(list, t) || `<p class="empty">Aucune salle ne correspond.</p>`;
 
-      // UFR info computer rooms: only the master calendar knows them
-      if (cal && cal.rooms.length) {
-        const ufr = filtered(freeRooms(t, cal.rooms, cal.busy[date], null));
-        body += `<section class="ufr"><h2>Salles machines UFR info · ${ufr.length} libre${ufr.length > 1 ? "s" : ""}</h2>
-          <p class="hint">Moins sûr : d'après l'agenda des masters d'informatique seulement. Les TME de licence n'y sont pas, vérifie sur place.</p>
-          ${listHtml(ufr, t) || `<p class="empty">Aucune salle machine libre.</p>`}</section>`;
+      // UFR info computer rooms (not in the planning)
+      const u = ufrData(d, date);
+      if (u.rooms.length) {
+        const hint = u.tmeOn
+          ? `D'après le planning des TME de la PPTI (licence et master)${cal ? " et l'agenda des masters" : ""}. Un TME ajouté ou déplacé récemment peut manquer.`
+          : "Moins sûr : d'après l'agenda des masters d'informatique seulement. Les TME de licence n'y sont pas, vérifie sur place.";
+        let title, inner;
+        if (!u.hours || t < u.hours[0] || t >= u.hours[1]) {
+          title = "Salles machines UFR info · fermées";
+          inner = `<p class="empty">Fermées à cette heure. Ouvertes du lundi au jeudi 8:30–20:00, le vendredi 8:30–19:30, le samedi 12:00–18:00.</p>`;
+        } else {
+          const ufr = filtered(freeRooms(t, u.rooms, u.busy, null, u.hours[1]));
+          title = `Salles machines UFR info · ${ufr.length} libre${ufr.length > 1 ? "s" : ""}`;
+          inner = listHtml(ufr, t) || `<p class="empty">Aucune salle machine libre.</p>`;
+        }
+        body += `<section class="ufr"><h2>${title}</h2><p class="hint">${hint}</p>${inner}</section>`;
       }
     }
     $("summary").innerHTML = summary;
     $("sort").hidden = !summary;
     $("out").innerHTML = notes.map(n => `<div class="note">${n}</div>`).join("") + body;
-    const calLine = d.cal
+    const calLine = (d.cal
       ? `Agenda UFR info (masters d'informatique) lu ${ago(d.cal.updated)} : il sert pour les avertissements ⚠ et les salles machines.`
-      : `L'agenda UFR info n'est pas disponible : pas d'avertissements ⚠, et les salles machines de l'UFR (14.15.4xx, 24.25.3xx…) ne sont pas affichées.`;
+      : `L'agenda UFR info n'est pas disponible : pas d'avertissements ⚠.`)
+      + (d.tme ? `<br>Planning des TME de la PPTI : ${d.tme.version}, copié à la main (une fois par semestre).` : "");
     $("foot").innerHTML = `Données de <a href="https://planning.upmc.fr/jussieu/" rel="noopener">planning.upmc.fr</a>, mises à jour ${ago(d.updated)} · ${d.rooms.length} salles connues.<br>
       « Libre » veut dire : aucun cours prévu dans le planning. La salle peut quand même être fermée ou prise pour une réunion.<br>${calLine}`;
   }

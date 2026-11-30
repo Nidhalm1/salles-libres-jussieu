@@ -26,6 +26,19 @@ The calendar needs a login. Add two repository secrets on GitHub
 (Settings → Secrets and variables → Actions): `CAL_USER` and `CAL_PASS`.
 Without them, this step does nothing and the site works with the planning only.
 
+## Third source: the PPTI TME planning (computer rooms)
+
+The PPTI runs the 25 UFR info computer rooms and publishes a TME planning per semester
+("Occupation des salles TME" on www-ppti.ufr-info-p6.jussieu.fr). Its website blocks robots,
+so the "Planning par U.E" sheet is copied **by hand, once per semester**, into
+`ppti/<years>-S<n>.txt` (cells separated by ` | `). `ppti_tme.py` reads the newest file and adds
+the TME times (licence and master) to the computer-room section. A computer room is busy if the
+PPTI planning **or** the master calendar has a class there.
+
+New semester: open the PPTI page "Occupation des salles TME", open the newest
+"L1-L2-L3-M1" planning, go to the "Planning par U.E" sheet, copy its lines into a new file like
+`ppti/2026-2027-S2.txt` (same format as the S1 file), and push it.
+
 ## Use it on your phone
 
 1. Open the GitHub Pages address in your phone browser.
@@ -51,7 +64,8 @@ Then open http://localhost:8000.
 - A few bookings are linked to no student group, so they are not in any group schedule.
   A room with such a booking can be shown as free by mistake (about 2–3 % of classes in a test
   against the UFR info master calendar). The ⚠ warnings catch these for master classes.
-- Computer rooms: only master classes are known (see above).
+- Computer rooms: the PPTI planning is a fixed copy (it can miss a TME added or moved later),
+  and 6 of its lines have no room or no day, so they cannot be used.
 - The planning only covers about 2 weeks ahead.
 - GitHub stops scheduled Actions after 60 days with no change in the repository
   (for example in summer). Run the workflow by hand in the "Actions" tab to restart it.
