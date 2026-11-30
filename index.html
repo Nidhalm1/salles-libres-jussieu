@@ -15,21 +15,21 @@
   :root {
     --bg: #f5f6f4; --surface: #ffffff; --text: #16181a; --muted: #5f6670;
     --line: #e2e5e7; --accent: #12805c; --accent-text: #0d6a4b; --accent-soft: #ddf2e8;
-    --busy: #cfd4d9; --warn-bg: #fff3d1; --warn-text: #6e4b00; --chip: #eceeed;
+    --busy: #cfd4d9; --maybe: #d98b00; --warn-bg: #fff3d1; --warn-text: #6e4b00; --chip: #eceeed;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #0f1113; --surface: #181b1e; --text: #eceef0; --muted: #9aa3ad;
       --line: #2a2f34; --accent: #36c48a; --accent-text: #5fdaa6; --accent-soft: #143528;
-      --busy: #3a4047; --warn-bg: #3a2f10; --warn-text: #ffd98a; --chip: #23272b;
+      --busy: #3a4047; --maybe: #e0a43a; --warn-bg: #3a2f10; --warn-text: #ffd98a; --chip: #23272b;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
     --bg: #0f1113; --surface: #181b1e; --text: #eceef0; --muted: #9aa3ad;
     --line: #2a2f34; --accent: #36c48a; --accent-text: #5fdaa6; --accent-soft: #143528;
-    --busy: #3a4047; --warn-bg: #3a2f10; --warn-text: #ffd98a; --chip: #23272b;
+    --busy: #3a4047; --maybe: #e0a43a; --warn-bg: #3a2f10; --warn-text: #ffd98a; --chip: #23272b;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -93,6 +93,12 @@
   .bar .b { background: var(--busy); }
   .bar .f { background: var(--accent); opacity: .85; }
   .bar .now { width: 2px; background: var(--text); }
+  .bar .m { background: var(--maybe); }
+  li.room.maybe { border-color: var(--maybe); }
+  .warn { margin-top: 7px; font-size: 13px; color: var(--warn-text); background: var(--warn-bg); border-radius: 8px; padding: 6px 8px; }
+  section.ufr { margin-top: 26px; padding-top: 4px; border-top: 1px solid var(--line); }
+  section.ufr h2 { font-size: 16px; margin: 14px 0 4px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
   .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .empty { text-align: center; color: var(--muted); padding: 32px 0; }
   footer { font-size: 12px; color: var(--muted); padding: 20px 0 28px; }
@@ -194,19 +200,44 @@
   // ---------- main computation ----------
   function moment() { return state.custom || parisNow(); }
 
-  function freeRooms(date, t) {
-    const day = state.data.busy[date] || {};
+  // rooms: list of room codes; busyDay: {room: [[start, end]]} for the day;
+  // warnDay: {room: [[start, end, code]]} classes found only in the UFR info calendar.
+  function freeRooms(t, rooms, busyDay, warnDay) {
     const list = [];
-    for (const room of state.data.rooms) {
-      const busy = day[room] || [];
+    for (const room of rooms || []) {
+      const busy = (busyDay || {})[room] || [];
       if (busy.some(([s, e]) => s <= t && t < e)) continue;          // busy now
       const next = busy.filter(([s]) => s > t).map(([s]) => s);
       const until = next.length ? Math.min(...next) : CLOSE;
-      const free = until - Math.max(t, 0);
+      const free = until - t;
       if (free < state.dur) continue;
-      list.push({ room, ...describe(room), until, free, evening: !next.length || until >= CLOSE, busy });
+      // never hide a room because of a warning: show it, with the warning
+      const warn = ((warnDay || {})[room] || []).filter(([s, e]) => s < until && e > t);
+      const safeUntil = warn.length ? Math.max(t, Math.min(...warn.map(([s]) => s))) : until;
+      list.push({ room, ...describe(room), until, free, evening: !next.length || until >= CLOSE, busy, warn, safeUntil });
     }
     return list;
+  }
+
+  function filtered(list) {
+    if (!state.q) return list;
+    const words = norm(state.q).split(/\s+/).filter(Boolean);       // every word must match
+    return list.filter(x => {
+      const text = norm(`${x.room} ${x.name} ${x.where}`);
+      return words.every(w => text.includes(w));
+    });
+  }
+
+  function listHtml(list, t) {
+    const byName = (a, b) => a.room.localeCompare(b.room, "fr", { numeric: true });
+    if (state.sort === "time") {
+      list.sort((a, b) => b.safeUntil - a.safeUntil || b.until - a.until || byName(a, b));
+      return list.length ? `<ul>${list.map(x => card(x, t)).join("")}</ul>` : "";
+    }
+    list.sort((a, b) => a.zone.localeCompare(b.zone, "fr", { numeric: true }) || byName(a, b));
+    const zones = new Map();
+    for (const x of list) (zones.get(x.zone) || zones.set(x.zone, []).get(x.zone)).push(x);
+    return [...zones].map(([z, xs]) => `<div class="zone">${z} · ${xs.length}</div><ul>${xs.map(x => card(x, t)).join("")}</ul>`).join("");
   }
 
   function bar(item, t) {
@@ -215,6 +246,7 @@
     const width = (a, b) => `${(Math.min(Math.max(b, BAR_START), BAR_END) - Math.min(Math.max(a, BAR_START), BAR_END)) / span * 100}%`;
     let h = item.busy.map(([s, e]) => `<i class="b" style="left:${pos(s)};width:${width(s, e)}"></i>`).join("");
     h += `<i class="f" style="left:${pos(t)};width:${width(t, Math.min(item.until, BAR_END))}"></i>`;
+    h += item.warn.map(([s, e]) => `<i class="m" style="left:${pos(Math.max(s, t))};width:${width(Math.max(s, t), Math.min(e, item.until))}"></i>`).join("");
     if (t >= BAR_START && t <= BAR_END) h += `<i class="now" style="left:${pos(t)}"></i>`;
     return `<div class="bar" aria-hidden="true">${h}</div>`;
   }
@@ -222,9 +254,12 @@
   function card(item, t) {
     const until = item.evening ? "jusqu'au soir" : `jusqu'à ${hhmm(item.until)}`;
     const len = item.evening ? "plus de cours aujourd'hui" : `libre ${hm(item.free)}`;
-    return `<li class="room"><div class="row">
+    const warn = item.warn.length
+      ? `<div class="warn">⚠ Peut-être occupée : l'agenda UFR info indique un cours ${item.warn.map(([s, e, code]) =>
+          `${hhmm(s)}–${hhmm(e)}${code ? ` (${code})` : ""}`).join(", ")}</div>` : "";
+    return `<li class="room${item.warn.length ? " maybe" : ""}"><div class="row">
       <div><div class="name">${item.name}</div><div class="where">${item.where}</div></div>
-      <div class="until"><b>${until}</b><span>${len}</span></div></div>${bar(item, t)}</li>`;
+      <div class="until"><b>${until}</b><span>${len}</span></div></div>${bar(item, t)}${warn}</li>`;
   }
 
   function render() {
@@ -250,36 +285,33 @@
     } else {
       if (!d.busy[date] || !Object.keys(d.busy[date]).length)
         notes.push("Aucun cours n'est prévu ce jour-là : vérifiez que le campus est ouvert.");
-      let list = freeRooms(date, t);
-      const total = list.length;
-      if (state.q) {
-        const words = norm(state.q).split(/\s+/).filter(Boolean);   // every word must match
-        list = list.filter(x => {
-          const text = norm(`${x.room} ${x.name} ${x.where}`);
-          return words.every(w => text.includes(w));
-        });
+      const cal = d.cal;
+      if (cal && cal.failed) notes.push(`${cal.failed} agendas UFR info n'ont pas pu être lus : il peut manquer des avertissements.`);
+      const all = freeRooms(t, d.rooms, d.busy[date], cal && cal.warnings[date]);
+      const list = filtered(all);
+      const nWarn = list.filter(x => x.warn.length).length;
+      summary = (state.q
+        ? `<b>${list.length}</b> sur ${all.length} salles libres`
+        : `<b>${all.length}</b> salle${all.length > 1 ? "s" : ""} libre${all.length > 1 ? "s" : ""}`)
+        + (nWarn ? ` · ${nWarn} ⚠` : "");
+      body = listHtml(list, t) || `<p class="empty">Aucune salle ne correspond.</p>`;
+
+      // UFR info computer rooms: only the master calendar knows them
+      if (cal && cal.rooms.length) {
+        const ufr = filtered(freeRooms(t, cal.rooms, cal.busy[date], null));
+        body += `<section class="ufr"><h2>Salles machines UFR info · ${ufr.length} libre${ufr.length > 1 ? "s" : ""}</h2>
+          <p class="hint">Moins sûr : d'après l'agenda des masters d'informatique seulement. Les TME de licence n'y sont pas, vérifie sur place.</p>
+          ${listHtml(ufr, t) || `<p class="empty">Aucune salle machine libre.</p>`}</section>`;
       }
-      const byName = (a, b) => a.room.localeCompare(b.room, "fr", { numeric: true });
-      if (state.sort === "time") {
-        list.sort((a, b) => b.until - a.until || byName(a, b));
-        body = list.length ? `<ul>${list.map(x => card(x, t)).join("")}</ul>` : "";
-      } else {
-        list.sort((a, b) => a.zone.localeCompare(b.zone, "fr", { numeric: true }) || byName(a, b));
-        const zones = new Map();
-        for (const x of list) (zones.get(x.zone) || zones.set(x.zone, []).get(x.zone)).push(x);
-        body = [...zones].map(([z, xs]) => `<div class="zone">${z} · ${xs.length}</div><ul>${xs.map(x => card(x, t)).join("")}</ul>`).join("");
-      }
-      summary = state.q
-        ? `<b>${list.length}</b> sur ${total} salles libres`
-        : `<b>${total}</b> salle${total > 1 ? "s" : ""} libre${total > 1 ? "s" : ""}`;
-      body = body || `<p class="empty">Aucune salle ne correspond.</p>`;
     }
     $("summary").innerHTML = summary;
     $("sort").hidden = !summary;
     $("out").innerHTML = notes.map(n => `<div class="note">${n}</div>`).join("") + body;
+    const calLine = d.cal
+      ? `Agenda UFR info (masters d'informatique) lu ${ago(d.cal.updated)} : il sert pour les avertissements ⚠ et les salles machines.`
+      : `L'agenda UFR info n'est pas disponible : pas d'avertissements ⚠, et les salles machines de l'UFR (14.15.4xx, 24.25.3xx…) ne sont pas affichées.`;
     $("foot").innerHTML = `Données de <a href="https://planning.upmc.fr/jussieu/" rel="noopener">planning.upmc.fr</a>, mises à jour ${ago(d.updated)} · ${d.rooms.length} salles connues.<br>
-      « Libre » veut dire : aucun cours prévu dans le planning. La salle peut quand même être fermée ou prise pour une réunion.<br>
-      Les salles machines de l'UFR d'informatique (14.15.4xx, 14.15.5xx, 24.25.3xx…) ne sont pas dans ce planning, donc elles ne sont pas affichées.`;
+      « Libre » veut dire : aucun cours prévu dans le planning. La salle peut quand même être fermée ou prise pour une réunion.<br>${calLine}`;
   }
 
   // ---------- controls ----------

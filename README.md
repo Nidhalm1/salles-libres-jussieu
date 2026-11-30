@@ -12,6 +12,20 @@ that are free **now** and stay free for **at least 30 minutes** (you can pick 1 
 - A GitHub Action (`.github/workflows/update.yml`) runs `scrape.py` 5 times per day
   (Monday to Saturday), saves the new `data.json` and publishes the site on GitHub Pages (free).
 
+## Second source: the UFR info master calendar (optional)
+
+`ufr_calendar.py` reads the UFR info master calendar (cal.ufr-info-p6.jussieu.fr) and adds:
+
+- **Warnings ⚠**: a class in the calendar that the planning does not have (same room, same time).
+  The room is still shown as free, with the warning. It is never hidden.
+- **Computer rooms** (14.15.4xx, 14.15.5xx, 24.25.3xx…): they are not in the planning, so their
+  free times come from this calendar only. Licence lab classes (TME) are not in it, so these
+  rooms are shown in a separate, "less sure" section.
+
+The calendar needs a login. Add two repository secrets on GitHub
+(Settings → Secrets and variables → Actions): `CAL_USER` and `CAL_PASS`.
+Without them, this step does nothing and the site works with the planning only.
+
 ## Use it on your phone
 
 1. Open the GitHub Pages address in your phone browser.
@@ -23,6 +37,7 @@ that are free **now** and stay free for **at least 30 minutes** (you can pick 1 
 
 ```
 python scrape.py data.json
+python ufr_calendar.py data.json   # optional, needs CAL_USER / CAL_PASS and the pip packages
 python -m http.server 8000
 ```
 
@@ -35,8 +50,8 @@ Then open http://localhost:8000.
   so a room with no class stays in the list as free).
 - A few bookings are linked to no student group, so they are not in any group schedule.
   A room with such a booking can be shown as free by mistake (about 2–3 % of classes in a test
-  against the UFR info master calendar).
-- The UFR info computer rooms (14.15.4xx, 14.15.5xx, 24.25.3xx…) are not in this planning, so they are not shown.
+  against the UFR info master calendar). The ⚠ warnings catch these for master classes.
+- Computer rooms: only master classes are known (see above).
 - The planning only covers about 2 weeks ahead.
 - GitHub stops scheduled Actions after 60 days with no change in the repository
   (for example in summer). Run the workflow by hand in the "Actions" tab to restart it.
