@@ -278,7 +278,8 @@
     $("sort").hidden = !summary;
     $("out").innerHTML = notes.map(n => `<div class="note">${n}</div>`).join("") + body;
     $("foot").innerHTML = `Données de <a href="https://planning.upmc.fr/jussieu/" rel="noopener">planning.upmc.fr</a>, mises à jour ${ago(d.updated)} · ${d.rooms.length} salles connues.<br>
-      « Libre » veut dire : aucun cours prévu dans le planning. La salle peut quand même être fermée ou prise pour une réunion.`;
+      « Libre » veut dire : aucun cours prévu dans le planning. La salle peut quand même être fermée ou prise pour une réunion.<br>
+      Les salles machines de l'UFR d'informatique (14.15.4xx, 14.15.5xx, 24.25.3xx…) ne sont pas dans ce planning, donc elles ne sont pas affichées.`;
   }
 
   // ---------- controls ----------

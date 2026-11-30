@@ -123,6 +123,14 @@ def main():
             if end > start:
                 busy.setdefault(day, {}).setdefault(room, set()).add((start, end))
 
+    # Keep every room seen in earlier runs: a room with no class in the next
+    # 2 weeks is free, it must not disappear from the list.
+    try:
+        with open(output, encoding="utf-8") as f:
+            rooms |= {r for r in json.load(f).get("rooms", []) if ROOM_RE.match(r)}
+    except (OSError, ValueError):
+        pass
+
     window = date_window(groups[0])
     days = sorted(busy)
     first, last = window if window else (days[0], days[-1])

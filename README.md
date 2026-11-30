@@ -31,7 +31,12 @@ Then open http://localhost:8000.
 ## Limits
 
 - "Free" means: no class in the planning. A room can still be locked, or used for a meeting.
-- Only rooms that appear in at least one schedule (in the next ~2 weeks) are known.
+- Only rooms that appeared in at least one schedule are known (the list is kept between runs,
+  so a room with no class stays in the list as free).
+- A few bookings are linked to no student group, so they are not in any group schedule.
+  A room with such a booking can be shown as free by mistake (about 2–3 % of classes in a test
+  against the UFR info master calendar).
+- The UFR info computer rooms (14.15.4xx, 14.15.5xx, 24.25.3xx…) are not in this planning, so they are not shown.
 - The planning only covers about 2 weeks ahead.
 - GitHub stops scheduled Actions after 60 days with no change in the repository
   (for example in summer). Run the workflow by hand in the "Actions" tab to restart it.
