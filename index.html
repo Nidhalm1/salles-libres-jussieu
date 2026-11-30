@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Salles libres Jussieu</title>
+<meta name="description" content="Les salles libres maintenant sur le campus Jussieu.">
+<meta name="theme-color" content="#12805c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salles libres">
+<style>
+  :root {
+    --bg: #f5f6f4; --surface: #ffffff; --text: #16181a; --muted: #5f6670;
+    --line: #e2e5e7; --accent: #12805c; --accent-text: #0d6a4b; --accent-soft: #ddf2e8;
+    --busy: #cfd4d9; --warn-bg: #fff3d1; --warn-text: #6e4b00; --chip: #eceeed;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1113; --surface: #181b1e; --text: #eceef0; --muted: #9aa3ad;
+      --line: #2a2f34; --accent: #36c48a; --accent-text: #5fdaa6; --accent-soft: #143528;
+      --busy: #3a4047; --warn-bg: #3a2f10; --warn-text: #ffd98a; --chip: #23272b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1113; --surface: #181b1e; --text: #eceef0; --muted: #9aa3ad;
+    --line: #2a2f34; --accent: #36c48a; --accent-text: #5fdaa6; --accent-soft: #143528;
+    --busy: #3a4047; --warn-bg: #3a2f10; --warn-text: #ffd98a; --chip: #23272b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+  header { padding-top: max(14px, env(safe-area-inset-top)); }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  h1 small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .clock { text-align: right; font-variant-numeric: tabular-nums; }
+  .clock b { font-size: 26px; font-weight: 650; display: block; line-height: 1.1; }
+  .clock span { font-size: 13px; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; align-items: center; }
+  .seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; }
+  .seg button {
+    border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .label { font-size: 13px; color: var(--muted); margin-right: -2px; }
+  .search {
+    flex: 1 1 100%; width: 100%; font: inherit; font-size: 16px; padding: 9px 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text);
+  }
+  details.when { flex: 1 1 100%; font-size: 14px; }
+  details.when summary { cursor: pointer; color: var(--muted); }
+  .when-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .when-row input, .when-row button {
+    font: inherit; font-size: 15px; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  }
+  .when-row button { cursor: pointer; }
+  .summary-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0 10px; }
+  .summary { margin: 0; font-size: 15px; color: var(--muted); }
+  .summary b { color: var(--text); font-size: 17px; }
+  .seg.small button { font-size: 13px; padding: 4px 10px; }
+  .note {
+    background: var(--warn-bg); color: var(--warn-text); border-radius: 10px;
+    padding: 10px 12px; margin: 12px 0; font-size: 14px;
+  }
+  .zone { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 18px 0 6px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.room {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px 9px; margin-bottom: 8px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .name { font-weight: 650; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .where { font-size: 13px; color: var(--muted); }
+  .until { text-align: right; white-space: nowrap; }
+  .until b { color: var(--accent-text); font-size: 15px; }
+  .until span { display: block; font-size: 12px; color: var(--muted); }
+  .bar { position: relative; height: 6px; border-radius: 3px; background: var(--chip); margin-top: 8px; overflow: hidden; }
+  .bar i { position: absolute; top: 0; bottom: 0; }
+  .bar .b { background: var(--busy); }
+  .bar .f { background: var(--accent); opacity: .85; }
+  .bar .now { width: 2px; background: var(--text); }
+  .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .empty { text-align: center; color: var(--muted); padding: 32px 0; }
+  footer { font-size: 12px; color: var(--muted); padding: 20px 0 28px; }
+  footer a { color: inherit; }
+  .retry { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Salles libres <small>Campus Jussieu</small></h1>
+      <div class="clock"><b id="clock">--:--</b><span id="day"></span></div>
+    </div>
+    <div class="controls">
+      <span class="label">Libre au moins</span>
+      <div class="seg" id="dur" role="group" aria-label="Durée minimale">
+        <button data-v="30">30 min</button><button data-v="60">1 h</button><button data-v="120">2 h</button>
+      </div>
+      <input id="q" class="search" type="search" placeholder="Filtrer : 24-34, amphi, atrium, 2e étage…" autocomplete="off">
+      <details class="when" id="when">
+        <summary id="whenLabel">Voir un autre moment</summary>
+        <div class="when-row">
+          <input type="date" id="pickDate" aria-label="Jour">
+          <input type="time" id="pickTime" step="900" aria-label="Heure">
+          <button id="nowBtn" type="button">Maintenant</button>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="summary-row">
+    <p class="summary" id="summary"></p>
+    <div class="seg small" id="sort" role="group" aria-label="Trier par">
+      <button data-v="time">Durée</button><button data-v="place">Lieu</button>
+    </div>
+  </div>
+  <div id="out"><p class="empty">Chargement…</p></div>
+  <footer id="foot"></footer>
+</main>
+
+<script>
+(() => {
+  const OPEN = 7 * 60 + 30, CLOSE = 21 * 60;   // campus hours used for "free until the evening"
+  const BAR_START = 8 * 60, BAR_END = CLOSE;
+  const $ = id => document.getElementById(id);
+
+  const store = {
+    get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  };
+  const state = {
+    data: null,
+    dur: +store.get("dur", "30"),
+    sort: store.get("sort", "time"),
+    q: "",
+    custom: null,          // {date, min} when the user picks another moment
+  };
+
+  // ---------- time helpers (always Paris time) ----------
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  function parisNow() {
+    const p = Object.fromEntries(fmt.formatToParts(new Date()).map(x => [x.type, x.value]));
+    return { date: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute };
+  }
+  const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const hm = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + String(m % 60).padStart(2, "0") : ""}` : `${m} min`;
+  const dayName = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const weekday = iso => new Date(iso + "T12:00:00Z").getUTCDay();   // 0 = Sunday
+  function ago(iso) {
+    const s = (Date.now() - Date.parse(iso)) / 1000;
+    if (s < 3600) return `il y a ${Math.max(1, Math.round(s / 60))} min`;
+    if (s < 48 * 3600) return `il y a ${Math.round(s / 3600)} h`;
+    return `il y a ${Math.round(s / 86400)} jours`;
+  }
+
+  // ---------- room helpers ----------
+  function describe(room) {
+    let m = room.match(/^(\d\d)\.(\d\d)\.(\d)(\d\d)(\w*)$/);
+    if (m) {
+      const floor = m[3] === "0" ? "rez-de-chaussée" : m[3] === "1" ? "1er étage" : `${m[3]}e étage`;
+      const zone = m[2] === "00" ? `Tour ${m[1]}` : `Couloir ${m[1]}-${m[2]}`;
+      return { name: room, zone, where: `${zone} · ${floor}` };
+    }
+    m = room.match(/^AMPHI\.(.+)$/);
+    if (m) return { name: `Amphi ${m[1]}`, zone: "Amphithéâtres", where: "Amphithéâtre" };
+    m = room.match(/^ATRIUM\.((\d).*)$/);
+    if (m) return { name: `Atrium ${m[1]}`, zone: "Atrium", where: `Bâtiment Atrium · ${m[2]}e étage` };
+    return { name: room, zone: "Autres", where: "" };
+  }
+  // lower case, no accents, "24-34" and "24 34" written like "24.34"
+  const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[-_]+/g, ".");
+
+  // ---------- main computation ----------
+  function moment() { return state.custom || parisNow(); }
+
+  function freeRooms(date, t) {
+    const day = state.data.busy[date] || {};
+    const list = [];
+    for (const room of state.data.rooms) {
+      const busy = day[room] || [];
+      if (busy.some(([s, e]) => s <= t && t < e)) continue;          // busy now
+      const next = busy.filter(([s]) => s > t).map(([s]) => s);
+      const until = next.length ? Math.min(...next) : CLOSE;
+      const free = until - Math.max(t, 0);
+      if (free < state.dur) continue;
+      list.push({ room, ...describe(room), until, free, evening: !next.length || until >= CLOSE, busy });
+    }
+    return list;
+  }
+
+  function bar(item, t) {
+    const span = BAR_END - BAR_START;
+    const pos = m => `${(Math.min(Math.max(m, BAR_START), BAR_END) - BAR_START) / span * 100}%`;
+    const width = (a, b) => `${(Math.min(Math.max(b, BAR_START), BAR_END) - Math.min(Math.max(a, BAR_START), BAR_END)) / span * 100}%`;
+    let h = item.busy.map(([s, e]) => `<i class="b" style="left:${pos(s)};width:${width(s, e)}"></i>`).join("");
+    h += `<i class="f" style="left:${pos(t)};width:${width(t, Math.min(item.until, BAR_END))}"></i>`;
+    if (t >= BAR_START && t <= BAR_END) h += `<i class="now" style="left:${pos(t)}"></i>`;
+    return `<div class="bar" aria-hidden="true">${h}</div>`;
+  }
+
+  function card(item, t) {
+    const until = item.evening ? "jusqu'au soir" : `jusqu'à ${hhmm(item.until)}`;
+    const len = item.evening ? "plus de cours aujourd'hui" : `libre ${hm(item.free)}`;
+    return `<li class="room"><div class="row">
+      <div><div class="name">${item.name}</div><div class="where">${item.where}</div></div>
+      <div class="until"><b>${until}</b><span>${len}</span></div></div>${bar(item, t)}</li>`;
+  }
+
+  function render() {
+    const { date, min: t } = moment();
+    const d = state.data;
+    $("clock").textContent = hhmm(t);
+    $("day").textContent = (state.custom ? "Moment choisi · " : "") + dayName(date);
+    $("whenLabel").textContent = state.custom ? `Moment choisi : ${dayName(date)} à ${hhmm(t)}` : "Voir un autre moment";
+    if (!d) return;
+
+    const notes = [];
+    const hoursOld = (Date.now() - Date.parse(d.updated)) / 3.6e6;
+    if (hoursOld > 30) notes.push(`Les données ne sont pas à jour (dernière mise à jour ${ago(d.updated)}).`);
+    if (d.failed.length) notes.push(`${d.failed.length} emplois du temps n'ont pas pu être lus : quelques salles « libres » peuvent être occupées.`);
+
+    let body = "", summary = "";
+    if (date < d.from || date > d.to) {
+      body = `<p class="empty">Pas de données pour ce jour.<br>Les données vont du ${dayName(d.from)} au ${dayName(d.to)}.</p>`;
+    } else if (weekday(date) === 0) {
+      body = `<p class="empty">Dimanche : le campus est fermé.</p>`;
+    } else if (t >= CLOSE || t < OPEN) {
+      body = `<p class="empty">Le campus est fermé à cette heure (ouvert environ de 7:30 à 21:00).</p>`;
+    } else {
+      if (!d.busy[date] || !Object.keys(d.busy[date]).length)
+        notes.push("Aucun cours n'est prévu ce jour-là : vérifiez que le campus est ouvert.");
+      let list = freeRooms(date, t);
+      const total = list.length;
+      if (state.q) {
+        const words = norm(state.q).split(/\s+/).filter(Boolean);   // every word must match
+        list = list.filter(x => {
+          const text = norm(`${x.room} ${x.name} ${x.where}`);
+          return words.every(w => text.includes(w));
+        });
+      }
+      const byName = (a, b) => a.room.localeCompare(b.room, "fr", { numeric: true });
+      if (state.sort === "time") {
+        list.sort((a, b) => b.until - a.until || byName(a, b));
+        body = list.length ? `<ul>${list.map(x => card(x, t)).join("")}</ul>` : "";
+      } else {
+        list.sort((a, b) => a.zone.localeCompare(b.zone, "fr", { numeric: true }) || byName(a, b));
+        const zones = new Map();
+        for (const x of list) (zones.get(x.zone) || zones.set(x.zone, []).get(x.zone)).push(x);
+        body = [...zones].map(([z, xs]) => `<div class="zone">${z} · ${xs.length}</div><ul>${xs.map(x => card(x, t)).join("")}</ul>`).join("");
+      }
+      summary = state.q
+        ? `<b>${list.length}</b> sur ${total} salles libres`
+        : `<b>${total}</b> salle${total > 1 ? "s" : ""} libre${total > 1 ? "s" : ""}`;
+      body = body || `<p class="empty">Aucune salle ne correspond.</p>`;
+    }
+    $("summary").innerHTML = summary;
+    $("sort").hidden = !summary;
+    $("out").innerHTML = notes.map(n => `<div class="note">${n}</div>`).join("") + body;
+    $("foot").innerHTML = `Données de <a href="https://planning.upmc.fr/jussieu/" rel="noopener">planning.upmc.fr</a>, mises à jour ${ago(d.updated)} · ${d.rooms.length} salles connues.<br>
+      « Libre » veut dire : aucun cours prévu dans le planning. La salle peut quand même être fermée ou prise pour une réunion.`;
+  }
+
+  // ---------- controls ----------
+  function setupSeg(id, key, parse) {
+    const el = $(id);
+    const sync = () => el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v == state[key])));
+    el.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      state[key] = parse(b.dataset.v); store.set(key, b.dataset.v); sync(); render();
+    });
+    sync();
+  }
+  setupSeg("dur", "dur", Number);
+  setupSeg("sort", "sort", String);
+  $("q").addEventListener("input", e => { state.q = e.target.value.trim(); render(); });
+
+  function onPick() {
+    const now = parisNow();
+    const date = $("pickDate").value || now.date;
+    const [h, m] = ($("pickTime").value || hhmm(now.min)).split(":").map(Number);
+    state.custom = { date, min: h * 60 + m };
+    render();
+  }
+  $("pickDate").addEventListener("change", onPick);
+  $("pickTime").addEventListener("change", onPick);
+  $("nowBtn").addEventListener("click", () => {
+    state.custom = null;
+    const now = parisNow();
+    $("pickDate").value = now.date; $("pickTime").value = hhmm(now.min);
+    $("when").open = false; render();
+  });
+
+  // ---------- data loading ----------
+  async function load() {
+    try {
+      const r = await fetch(`data.json?v=${Date.now()}`, { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      state.data = await r.json();
+      const now = parisNow();
+      $("pickDate").value = now.date; $("pickTime").value = hhmm(now.min);
+      $("pickDate").min = state.data.from; $("pickDate").max = state.data.to;
+      render();
+    } catch (e) {
+      $("out").innerHTML = `<p class="empty">Impossible de charger les données.<br><br><button class="retry" id="retry">Réessayer</button></p>`;
+      $("retry").onclick = () => { $("out").innerHTML = `<p class="empty">Chargement…</p>`; load(); };
+    }
+  }
+
+  render();
+  load();
+  setInterval(() => { if (!state.custom) render(); }, 30000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !state.data) return;
+    if ((Date.now() - Date.parse(state.data.updated)) / 3.6e6 > 3) load(); else render();
+  });
+})();
+</script>
+</body>
+</html>
